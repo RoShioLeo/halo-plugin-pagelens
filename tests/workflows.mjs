@@ -21,7 +21,7 @@ async function shot(label,width=1240,height=800) {
     await page.setViewportSize({width,height});
     await page.screenshot({path:join(dir,label+'.png'),animations:'disabled',fullPage:width>760});
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),width);
-    const offsets=await page.evaluate(()=>[...document.querySelectorAll('.segments')].filter(s=>s.offsetWidth).map(s=>{
+    const offsets=await page.evaluate(()=>[...document.querySelectorAll('.segments:has(:checked)')].filter(s=>s.offsetWidth).map(s=>{
         const label=s.querySelector('label:has(:checked)').getBoundingClientRect();
         const thumb=getComputedStyle(s,'::before');
         return Math.max(Math.abs(parseFloat(thumb.width)-label.width),
@@ -119,6 +119,9 @@ try {
     const sample=await browser.newPage();
     await sample.setContent('<style>@page{size:3in 4in;margin:0}body{margin:0}section{padding:48px 24px;break-after:page;text-align:center}</style><section>First page</section><section>Second page</section><section>Third page</section><section>Fourth page</section>');
     const textPdf=await sample.pdf({preferCSSPageSize:true});
+    await sample.setContent('<style>@page{size:3in 4in;margin:0}body{margin:0}section{padding:32px 24px;box-sizing:border-box;height:4in;break-after:page;background:#eef1e6;color:#33483c;font:16px sans-serif}section:nth-child(even){background:#faf0da}b{display:block;font-size:60px;margin-top:72px}</style>'+
+        Array.from({length:10},(_,i)=>'<section>春日手记<b>'+String(i+1).padStart(2,'0')+'</b></section>').join(''));
+    const ten=await sample.pdf({preferCSSPageSize:true,printBackground:true});
     await sample.close();
     await page.setInputFiles('#files',[{name:'文字.pdf',mimeType:'application/pdf',buffer:textPdf},
         {name:'图片合成.pdf',mimeType:'application/pdf',buffer:await readFile(join(dir,'combined.pdf'))}]);
@@ -137,6 +140,13 @@ try {
     assert.deepEqual(merged.slice(-2).map(p=>p.text),['Second page','Fourth page']);
     await mode('split');
     await page.locator('.remove').first().click();
+    assert.equal(await page.isChecked('[name=split][value=cut]'),true);
+    assert.equal(await page.isDisabled('#export'),true);
+    await page.locator('[data-page="2"] .cut-mark').click();
+    assert.equal(await page.inputValue('.cut-line input'),'2');
+    assert.match(await page.textContent('.cut-preview'),/1–2、3–4/);
+    await setting('split','page');
+    assert.equal(await page.inputValue('.range-line input[type=text]'),'2,4');
     await page.locator('.range-line input[type=text]').first().fill('1-4');
     await download('single-pages.zip');
     await setting('split','range');
@@ -151,6 +161,39 @@ try {
     assert.ok(await page.evaluate(()=>window.transitions>0));
     await mode('render');
     assert.equal(await page.inputValue('.range-line input[type=text]'),'2-3');
+    await page.click('#clear');
+    await page.setInputFiles('#files',{name:'春日手记.pdf',mimeType:'application/pdf',buffer:ten});
+    await page.waitForSelector('.sheet canvas');
+    await page.click('.range-line label');
+    assert.equal(await page.inputValue('.range-line input[type=text]'),'');
+    await mode('split');
+    await setting('split','cut');
+    await page.waitForFunction(()=>document.querySelectorAll('.sheet canvas').length===10);
+    assert.equal(await page.isVisible('[data-page="10"] .cut-mark'),false);
+    await page.fill('.cut-line input','10');
+    assert.equal(await page.isDisabled('#export'),true);
+    await page.fill('.cut-line input','7，3,3');
+    await page.press('.cut-line input','Enter');
+    assert.equal(await page.inputValue('.cut-line input'),'3, 7');
+    await page.locator('[data-page="7"] .cut-mark').click();
+    assert.equal(await page.inputValue('.cut-line input'),'3');
+    await page.locator('[data-page="7"] .cut-mark').click();
+    assert.match(await page.textContent('.cut-preview'),/1–3、4–7、8–10/);
+    await page.mouse.move(0,0);
+    await page.evaluate(()=>window.scrollTo(0,0));
+    await shot('cut');
+    await shot('cut-phone',390,844);
+    await download('cuts.zip');
+    await mode('render');
+    assert.equal(await page.inputValue('.range-line input[type=text]'),'');
+    await mode('split');
+    assert.equal(await page.inputValue('.cut-line input'),'3, 7');
+    await shot('cut-small',320,700);
+    await page.setInputFiles('#files',{name:'附录.pdf',mimeType:'application/pdf',buffer:textPdf});
+    await page.waitForSelector('article:nth-child(2) .cut-line');
+    await page.waitForSelector('#export:enabled');
+    await download('cuts-mixed.zip');
+    await page.locator('.remove').nth(1).click();
     await mode('format');
     await shot('format-phone',360,760);
     await page.click('#mobile-settings');

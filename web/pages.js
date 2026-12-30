@@ -1,3 +1,19 @@
+// Cut positions are the last pages of consecutive parts, never a page selection.
+export function parseCuts(input,total) {
+    if(!input.trim())return new Set();
+    const parts=input.trim().split(/[,，、]/).map(part=>part.trim());
+    if(parts.some(n=>!/^\d+$/.test(n)))throw Error('用逗号分隔页码，如 3, 7');
+    const numbers=parts.map(Number);
+    if(numbers.some(n=>n<1||n>=total))throw Error('请填写 1 至 '+(total-1)+' 之间的页码');
+    return new Set(numbers.sort((a,b)=>a-b));
+}
+
+export function cutRanges(cuts,total) {
+    const ends=[...cuts].sort((a,b)=>a-b);
+    ends.push(total);
+    return ends.map((end,i)=>[i===0?1:ends[i-1]+1,end]);
+}
+
 export function intervals(input, total) {
     if (!input.trim()) return [];
     return input.trim().split(/[,，、]/).map(group=>{

@@ -30,12 +30,20 @@
         <span class="privacy"><svg aria-hidden="true"><use href="#i-shield-check"/></svg>仅在本机处理</span>
       </div>
       <fieldset id="modes" aria-label="工具">
-        <div class="segments">
-          <label><input type="radio" name="mode" value="render" checked><svg><use href="#i-file-image"/></svg><span>PDF 转<span class="desktop">图片</span><span class="mobile">图</span></span></label>
-          <label><input type="radio" name="mode" value="compose"><svg><use href="#i-file-plus-2"/></svg><span>图<span class="desktop">片</span>转 PDF</span></label>
-          <label><input type="radio" name="mode" value="format"><svg><use href="#i-arrow-right-left"/></svg><span><span class="desktop">图片</span>格式转换</span></label>
-          <label><input type="radio" name="mode" value="split"><svg><use href="#i-scissors"/></svg>PDF 分割</label>
-          <label><input type="radio" name="mode" value="merge"><svg><use href="#i-file-stack"/></svg>PDF 合并</label>
+        <div role="group" aria-labelledby="pdf-tools">
+          <p id="pdf-tools">PDF 工具</p>
+          <div class="segments">
+            <label><input type="radio" name="mode" value="render" aria-label="PDF 转图片" checked><svg><use href="#i-file-image"/></svg>转为图片</label>
+            <label><input type="radio" name="mode" value="split" aria-label="PDF 分割"><svg><use href="#i-scissors"/></svg>分割</label>
+            <label><input type="radio" name="mode" value="merge" aria-label="PDF 合并"><svg><use href="#i-file-stack"/></svg>合并</label>
+          </div>
+        </div>
+        <div role="group" aria-labelledby="image-tools">
+          <p id="image-tools">图片工具</p>
+          <div class="segments">
+            <label><input type="radio" name="mode" value="compose" aria-label="图片转 PDF"><svg><use href="#i-file-plus-2"/></svg>转为 PDF</label>
+            <label><input type="radio" name="mode" value="format" aria-label="图片格式转换"><svg><use href="#i-arrow-right-left"/></svg>格式转换</label>
+          </div>
         </div>
       </fieldset>
       <div class="workspace">
@@ -125,8 +133,9 @@
             <fieldset data-for="split" hidden>
               <legend>分割方式</legend>
               <div class="segments">
-                <label><input type="radio" name="split" value="page" checked>逐页分割</label>
-                <label><input type="radio" name="split" value="range">按范围分割</label>
+                <label><input type="radio" name="split" value="cut" checked>按位置</label>
+                <label><input type="radio" name="split" value="page">逐页</label>
+                <label><input type="radio" name="split" value="range">按范围</label>
               </div>
             </fieldset>
             <label class="output-name" data-for="compose merge" hidden>文件名

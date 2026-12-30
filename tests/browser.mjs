@@ -116,6 +116,14 @@ try {
     assert.equal(await page.locator('.tile').count(),6);
     await page.locator('.sheet').first().click();
     assert.equal(await page.inputValue('.range-line input[type=text]'),'1-12, 14-18');
+    await page.locator('#modes label:has([value=split])').click();
+    await page.locator('[data-page="13"] .cut-mark').click();
+    await page.click('[aria-label="上一组"]');
+    await page.locator('[data-page="12"] .cut-mark').click();
+    assert.equal(await page.inputValue('.cut-line input'),'12, 13');
+    await page.click('[aria-label="下一组"]');
+    assert.equal(await page.locator('[data-page="13"] input').isChecked(),true);
+    assert.equal(await page.textContent('.cut-preview'),'第 1–12、13、14–18 页');
     await page.click('.remove');
     await page.waitForSelector('#empty');
     assert.deepEqual(outbound,[]);

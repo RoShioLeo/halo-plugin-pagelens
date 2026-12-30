@@ -1,4 +1,5 @@
 import {intervals} from './pages.js';
+import {configurePages} from './documents.js';
 import {acceptImages} from './images.js';
 
 const $ = id=>document.getElementById(id);
@@ -36,19 +37,22 @@ export function configure(prefs,documents) {
     $('drag').textContent=images?'松开添加图片':'松开添加 PDF';
     for (const el of document.querySelectorAll('[data-for]')) el.hidden=!el.dataset.for.split(' ').includes(mode);
     $('quality-field').hidden=!(mode==='render'||mode==='format') || format==='png';
-    const ranges = mode==='split' && split==='range';
-    for (const item of documents) {
-        if (item.splitRanges===ranges) continue;
-        item.splitRanges=ranges;
-        item.el.querySelector('.range-tip').hidden=!ranges;
-        item.field.setAttribute('aria-label',ranges?'分割范围':'选择页码');
-        item.field.placeholder=ranges?'分割范围，如 1-3, 4-6':'页码，如 1, 3-5';
-        item.breaks=ranges && !item.error ? new Set(intervals(item.field.value,item.total).map(([first])=>first)) : undefined;
-    }
+    for(const item of documents)configurePages(item,mode==='split'?split:'select');
 }
 
 export function exportState(queue,prefs) {
     const {mode,images,dpi,format,split,paper}=prefs;
+    if (mode==='split' && split==='cut') {
+        const invalid=queue.some(item=>item.cutError);
+        const cuts=queue.reduce((sum,item)=>sum+item.cuts.size,0);
+        const parts=queue.length+cuts;
+        const untouched=queue.filter(item=>!item.cuts.size).length;
+        const canSplit=queue.some(item=>item.total>1);
+        const summary=invalid?'请检查分割位置':cuts?'导出 '+parts+' 份 PDF'+(untouched?' · '+untouched+' 份原样保留':''):
+            canSplit?'请选择分割位置':'没有可分割的页面';
+        return {action:'分割并下载 ZIP',short:!invalid && cuts?'下载 '+parts+' 份':summary,
+            summary,compact:'按位置分割',disabled:invalid||!cuts};
+    }
     const total=images?queue.length:queue.reduce((n,item)=>n+item.pages.size,0);
     const invalid=!images && queue.some(item=>item.error);
     const type=format==='webp'?'WebP':format.toUpperCase();

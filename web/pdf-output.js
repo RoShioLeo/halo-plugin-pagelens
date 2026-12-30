@@ -1,4 +1,4 @@
-import {uniqueBase,intervals} from './pages.js';
+import {uniqueBase,intervals,cutRanges} from './pages.js';
 import {encodeImage} from './images.js';
 
 const pointsPerMM=72/25.4;
@@ -14,6 +14,7 @@ export function paperBox(width,height,paper,margin) {
 }
 
 export function splitRanges(item,method) {
+    if(method==='cut')return cutRanges(item.cuts,item.total);
     if(method==='page')return [...item.pages].map(n=>[n,n]);
     return intervals(item.range,item.total);
 }
@@ -91,6 +92,12 @@ export async function* split(groups,options,signal,report) {
     let done=0;
     for(const [i,item] of groups.entries()) {
         report(done,total,item);
+        if(options.split==='cut' && !item.cuts.size) {
+            signal.throwIfAborted();
+            yield {name:uniqueBase(item.base,used)+'.pdf',input:item.file};
+            report(++done,total,item);
+            continue;
+        }
         const source=await load(item.file,signal);
         const padded=n=>String(n).padStart(Math.max(3,String(item.total).length),'0');
         for(const [first,last] of parts[i]) {

@@ -1,4 +1,4 @@
-import {parsePages,pageRanges,intervals} from './pages.js';
+import {parsePages,pageRanges,intervals,parseCuts,cutRanges} from './pages.js';
 import {openPdf,renderPage,release} from './renderer.js';
 import {showPage} from './preview.js';
 
@@ -53,19 +53,31 @@ async function drawThumbnails(item) {
     }
 }
 
+function paintTile(item,box) {
+    const n=Number(box.parentElement.dataset.page);
+    const cutting=item.method==='cut';
+    box.disabled=cutting && n===item.total;
+    box.checked=(cutting?item.cuts:item.pages).has(n);
+    const label=cutting?'在第 '+n+' 页后分割':'选择第 '+n+' 页';
+    box.setAttribute('aria-label',box.disabled?'最后一页':label);
+    box.parentElement.title=box.disabled?'':label;
+}
+
 function tile(item,n) {
     const el = document.createElement('div');
     el.className = 'tile';
-    el.innerHTML = '<label class="sheet"><input type="checkbox"><span class="loading">载入中</span></label>'
+    el.innerHTML = '<label class="sheet"><input type="checkbox"><span class="cut-mark">'+icon('scissors')+'</span><span class="loading">载入中</span></label>'
         + '<div class="caption"><span>第 '+n+' 页</span><button class="icon quiet">'+icon('expand')+'</button></div>';
     el.firstElementChild.dataset.page = n;
     const select = el.querySelector('input');
-    select.checked = item.pages.has(n);
-    select.setAttribute('aria-label','选择第 '+n+' 页');
+    paintTile(item,select);
     select.onchange = ()=>{
-        if (select.checked) item.pages.add(n);
-        else item.pages.delete(n);
-        update(item);
+        const cutting=item.method==='cut';
+        const values=cutting?item.cuts:item.pages;
+        if (select.checked) values.add(n);
+        else values.delete(n);
+        if(cutting)updateCuts(item);
+        else update(item);
     };
     const zoom = el.querySelector('button');
     zoom.title = '预览第 '+n+' 页';
@@ -103,21 +115,59 @@ export function focusFile(item) {
     }
 }
 
+export function configurePages(item,method) {
+    if(item.method===method)return;
+    item.method=method;
+    const ranges=method==='range', cutting=method==='cut';
+    item.el.classList.toggle('cutting',cutting);
+    item.el.querySelector('.range-line').hidden=cutting;
+    item.el.querySelector('.cut-controls').hidden=!cutting;
+    item.el.querySelector('.range-tip').hidden=!ranges;
+    item.field.setAttribute('aria-label',ranges?'分割范围':'选择页码');
+    item.field.placeholder=ranges?'分割范围，如 1-3, 4-6':'页码，如 1, 3-5';
+    item.breaks=ranges && !item.error ? new Set(intervals(item.field.value,item.total).map(([first])=>first)) : undefined;
+    paint(item);
+}
+
+function paint(item) {
+    const cutting=item.method==='cut';
+    const error=cutting?item.cutError:item.error;
+    const meta=item.el.querySelector('.meta');
+    meta.textContent=error?'检查页码':cutting?item.total+' 页':item.pages.size+' / '+item.total+' 页';
+    meta.classList.toggle('invalid',Boolean(error));
+    const hint=item.el.querySelector('.error');
+    hint.textContent=error;
+    hint.hidden=!error;
+    for(const box of item.tiles.querySelectorAll('input'))paintTile(item,box);
+}
+
+function updateCuts(item,fromInput=false) {
+    if(!fromInput){
+        item.cutField.value=[...item.cuts].sort((a,b)=>a-b).join(', ');
+        item.cutError='';
+    }
+    item.cutField.setAttribute('aria-invalid',String(Boolean(item.cutError)));
+    const preview=item.el.querySelector('.cut-preview');
+    preview.hidden=Boolean(item.cutError);
+    if(item.total===1)preview.textContent='只有 1 页，整份保留';
+    else if(!item.cuts.size)preview.textContent='点击剪刀或输入页码';
+    else {
+        const labels=cutRanges(item.cuts,item.total).map(([a,b])=>a===b?a:a+'–'+b);
+        preview.textContent='第 '+labels.join('、')+' 页';
+    }
+    paint(item);
+    item.onChange();
+}
+
 function update(item,fromInput=false) {
     item.all.indeterminate = item.pages.size > 0 && item.pages.size !== item.total;
     item.all.checked = item.pages.size === item.total;
-    item.el.querySelector('.meta').textContent = item.pages.size+' / '+item.total+' 页';
     if (!fromInput) {
         item.field.value = pageRanges(item.pages,item.breaks);
         item.error = '';
     }
-    const hint = item.el.querySelector('.error');
-    hint.textContent = item.error;
-    hint.hidden = !item.error;
     item.field.setAttribute('aria-invalid',String(Boolean(item.error)));
-    for(const box of item.tiles.querySelectorAll('input')){
-        box.checked = item.pages.has(Number(box.parentElement.dataset.page));
-    }
+    paint(item);
     item.onChange();
 }
 
@@ -128,11 +178,14 @@ export function addDocument(item,onChange,onRemove) {
         +'<span class="meta"></span><div class="order"></div><button class="remove quiet icon">'+icon('x')+'</button></div>'
         +'<div class="file-body" hidden><div class="range-line"><label><input type="checkbox">全选</label>'
         +'<input type="text" placeholder="页码，如 1, 3-5" aria-label="选择页码" autocomplete="off" spellcheck="false"></div>'
+        +'<div class="cut-controls" hidden><label class="cut-line">在第<input type="text" placeholder="如 3, 7" aria-label="分割位置" autocomplete="off" spellcheck="false">页后分割</label>'
+        +'<p class="cut-preview" aria-live="polite"></p></div>'
         +'<p class="range-tip" hidden>用逗号分隔，每段导出一份 PDF。例如 1-3, 4-6</p>'
         +'<p class="error" role="alert" hidden></p><div class="tiles"></div>'
         +'<div class="paging"><button class="icon quiet" aria-label="上一组">'+icon('chevron-left')+'</button>'
         +'<span></span><button class="icon quiet" aria-label="下一组">'+icon('chevron-right')+'</button></div></div>';
     Object.assign(item,{el,onChange,index:0,body:el.querySelector('.file-body'),tiles:el.querySelector('.tiles'),
+        cuts:new Set(),cutError:'',cutField:el.querySelector('.cut-line input'),
         toggle:el.querySelector('.name'),all:el.querySelector('[type=checkbox]'),field:el.querySelector('[type=text]')});
     const name = item.file.name;
     item.toggle.querySelector('span').textContent = name;
@@ -146,6 +199,22 @@ export function addDocument(item,onChange,onRemove) {
         if (wasActive) focusFile(null);
         onRemove(item,wasActive);
     };
+    item.cutField.parentElement.hidden=item.total===1;
+    item.cutField.oninput=()=>{
+        try {
+            item.cuts=parseCuts(item.cutField.value,item.total);
+            item.cutError='';
+        } catch(error) {
+            item.cutError=error.message;
+        }
+        updateCuts(item,true);
+    };
+    item.cutField.onkeydown=event=>{
+        if(event.key==='Enter' && !item.cutError){
+            updateCuts(item);
+            item.cutField.blur();
+        }
+    };
     item.all.onchange = ()=>{
         item.breaks = undefined;
         item.pages = item.all.checked ? parsePages('1-'+item.total,item.total) : new Set();
@@ -154,7 +223,7 @@ export function addDocument(item,onChange,onRemove) {
     item.field.oninput = ()=>{
         try {
             item.pages = parsePages(item.field.value,item.total);
-            item.breaks = item.splitRanges ? new Set(intervals(item.field.value,item.total).map(([first])=>first)) : undefined;
+            item.breaks = item.method==='range' ? new Set(intervals(item.field.value,item.total).map(([first])=>first)) : undefined;
             item.error = '';
         } catch (error) {
             item.error = error.message;
@@ -173,4 +242,5 @@ export function addDocument(item,onChange,onRemove) {
     nav.lastElementChild.onclick = ()=>display(item,item.index+1);
     container.append(el);
     update(item);
+    updateCuts(item);
 }

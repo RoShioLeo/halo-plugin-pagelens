@@ -190,8 +190,16 @@ $('clear').onclick = ()=>{
 };
 $('settings').oninput = settings;
 $('modes').onchange = switchMode;
-$('export').onclick = ()=>download(options().images ? [...photos] :
-    documents.filter(f=>f.pages.size).map(f=>({...f,range:f.field.value,pages:[...f.pages].sort((a,b)=>a-b)})));
+$('export').onclick = ()=>{
+    const {images,mode,split}=options();
+    if(images)return download([...photos]);
+    if(mode==='split' && split==='cut'){
+        return download(documents.map(({file,base,total,cuts})=>({file,base,total,cuts:new Set(cuts)})));
+    }
+    return download(documents.filter(f=>f.pages.size).map(f=>({
+        file:f.file,base:f.base,total:f.total,range:f.field.value,pages:[...f.pages].sort((a,b)=>a-b)
+    })));
+};
 $('cancel').onclick = ()=>{
     $('cancel').disabled = true;
     $('stage').textContent = '正在取消…';
