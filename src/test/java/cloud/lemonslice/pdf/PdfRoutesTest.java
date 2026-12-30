@@ -14,6 +14,7 @@ class PdfRoutesTest {
                 .expectHeader().exists("Content-Security-Policy")
                 .expectBody(String.class).value(body -> {
                     org.junit.jupiter.api.Assertions.assertTrue(body.contains("页影 · PageLens"));
+                    org.junit.jupiter.api.Assertions.assertTrue(body.contains("href=\"/\""));
                     for (String file : new String[]{"app.js","styles.css","appearance.js","logo.svg","licenses.txt"})
                         org.junit.jupiter.api.Assertions.assertTrue(body.contains(BASE+file));
                 });

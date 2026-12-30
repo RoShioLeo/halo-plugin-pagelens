@@ -34,6 +34,32 @@ try {
     assert.equal(page.url(),http.url.slice(0,-1));
     assert.equal(await page.locator('#pick').isEnabled(),true);
     assert.equal((await page.goto(http.url)).status(),200);
+    const home = page.getByRole('link', {name:'返回主站'});
+    const appearance = page.locator('#appearanceToggle');
+    assert.equal(await home.getAttribute('href'),'/');
+    for (const width of [1360,761,760,390]) {
+        await page.setViewportSize({width,height:850});
+        const header = await page.locator('.site-nav').boundingBox();
+        assert.equal(header.height,width<=760?66:78);
+        for (const control of [home,appearance]) {
+            const box = await control.boundingBox();
+            assert.ok(box.width>=44 && box.height===44);
+            assert.equal((await control.locator('svg:visible').boundingBox()).width,18);
+            await control.hover();
+            assert.equal(await control.evaluate(el=>getComputedStyle(el).backgroundColor),'rgba(0, 0, 0, 0)');
+            assert.deepEqual(await control.boundingBox(),box);
+        }
+    }
+    await page.mouse.move(1,1);
+    await page.keyboard.press('Tab');
+    assert.ok(await home.evaluate(el=>el.matches(':focus-visible')));
+    await page.keyboard.press('Tab');
+    assert.ok(await appearance.evaluate(el=>el.matches(':focus-visible')));
+    for (const mode of ['light','dark','system']) {
+        await page.keyboard.press('Enter');
+        assert.equal(await page.locator('html').getAttribute('data-color-mode'),mode);
+        assert.equal(await appearance.locator('svg:visible').getAttribute('data-color-mode-icon'),mode);
+    }
     async function snap(label,width,height=850){
         await page.setViewportSize({width,height});
         await page.evaluate(()=>document.fonts.ready);

@@ -15,12 +15,14 @@
 <body>
   <svg width="0" height="0" class="symbols" aria-hidden="true"><defs><!-- icons --></defs></svg>
   <div class="shell">
-    <header>
-      <a href="https://www.lemonslice.cloud/" class="back"><svg><use href="#i-chevron-left"/></svg>主站</a>
-      <button class="icon quiet" id="appearanceToggle" type="button" aria-label="切换外观">
-        <svg data-color-mode-icon="system"><use href="#i-sun-moon"/></svg>
-        <svg data-color-mode-icon="light" hidden><use href="#i-sun"/></svg>
-        <svg data-color-mode-icon="dark" hidden><use href="#i-moon"/></svg>
+    <header class="site-nav">
+      <a href="/" class="back-blog" title="返回主站" aria-label="返回主站">
+        <svg aria-hidden="true"><use href="#i-chevron-left"/></svg><span>主站</span>
+      </a>
+      <button class="appearance-toggle" id="appearanceToggle" type="button" aria-label="外观模式：跟随系统，点击切换为浅色" title="外观：跟随系统">
+        <svg data-color-mode-icon="system" aria-hidden="true"><use href="#i-sun-moon"/></svg>
+        <svg data-color-mode-icon="light" aria-hidden="true" hidden><use href="#i-sun"/></svg>
+        <svg data-color-mode-icon="dark" aria-hidden="true" hidden><use href="#i-moon"/></svg>
       </button>
     </header>
     <main>
