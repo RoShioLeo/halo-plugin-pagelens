@@ -1,22 +1,28 @@
-export function parsePages(input, total) {
-    const pages = new Set();
-    if (!input.trim()) return pages;
-    for (const group of input.trim().split(/[,，、]/)) {
+export function intervals(input, total) {
+    if (!input.trim()) return [];
+    return input.trim().split(/[,，、]/).map(group=>{
         const parts = group.trim().match(/^(\d+)(?:\s*[-–—~至]\s*(\d+))?$/);
         if (!parts) throw Error('页码可填 1, 3-5');
         const first = Number(parts[1]), last = Number(parts[2] ?? first);
         if (first < 1 || last > total || first > total) throw Error('页码范围为 1–' + total);
         if (last < first) throw Error('起始页不能大于结束页');
+        return [first,last];
+    });
+}
+
+export function parsePages(input,total) {
+    const pages = new Set();
+    for (const [first,last] of intervals(input,total)) {
         for (let n = first; n <= last; n++) pages.add(n);
     }
     return new Set([...pages].sort((a,b)=>a-b));
 }
 
-export function pageRanges(pages) {
+export function pageRanges(pages,breaks=new Set()) {
     const sorted = [...pages].sort((a,b)=>a-b), groups = [];
     for (let i = 0; i < sorted.length; i++) {
         const start = sorted[i];
-        while (sorted[i + 1] === sorted[i] + 1) i++;
+        while (sorted[i + 1] === sorted[i] + 1 && !breaks.has(sorted[i+1])) i++;
         groups.push(start === sorted[i] ? String(start) : start + '-' + sorted[i]);
     }
     return groups.join(', ');

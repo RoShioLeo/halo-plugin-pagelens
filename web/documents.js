@@ -1,4 +1,4 @@
-import {parsePages,pageRanges} from './pages.js';
+import {parsePages,pageRanges,intervals} from './pages.js';
 import {openPdf,renderPage,release} from './renderer.js';
 import {showPage} from './preview.js';
 
@@ -108,7 +108,7 @@ function update(item,fromInput=false) {
     item.all.checked = item.pages.size === item.total;
     item.el.querySelector('.meta').textContent = item.pages.size+' / '+item.total+' 页';
     if (!fromInput) {
-        item.field.value = pageRanges(item.pages);
+        item.field.value = pageRanges(item.pages,item.breaks);
         item.error = '';
     }
     const hint = item.el.querySelector('.error');
@@ -125,9 +125,10 @@ export function addDocument(item,onChange,onRemove) {
     const el = document.createElement('article');
     el.innerHTML =
         '<div class="file-line"><button class="name quiet" aria-expanded="false">'+icon('file-text')+'<span></span>'+icon('chevron-down')+'</button>'
-        +'<span class="meta"></span><button class="remove quiet icon">'+icon('x')+'</button></div>'
+        +'<span class="meta"></span><div class="order"></div><button class="remove quiet icon">'+icon('x')+'</button></div>'
         +'<div class="file-body" hidden><div class="range-line"><label><input type="checkbox">全选</label>'
         +'<input type="text" placeholder="页码，如 1, 3-5" aria-label="选择页码" autocomplete="off" spellcheck="false"></div>'
+        +'<p class="range-tip" hidden>用逗号分隔，每段导出一份 PDF。例如 1-3, 4-6</p>'
         +'<p class="error" role="alert" hidden></p><div class="tiles"></div>'
         +'<div class="paging"><button class="icon quiet" aria-label="上一组">'+icon('chevron-left')+'</button>'
         +'<span></span><button class="icon quiet" aria-label="下一组">'+icon('chevron-right')+'</button></div></div>';
@@ -143,16 +144,17 @@ export function addDocument(item,onChange,onRemove) {
     remove.onclick = ()=>{
         const wasActive = current === item;
         if (wasActive) focusFile(null);
-        el.remove();
         onRemove(item,wasActive);
     };
     item.all.onchange = ()=>{
+        item.breaks = undefined;
         item.pages = item.all.checked ? parsePages('1-'+item.total,item.total) : new Set();
         update(item);
     };
     item.field.oninput = ()=>{
         try {
             item.pages = parsePages(item.field.value,item.total);
+            item.breaks = item.splitRanges ? new Set(intervals(item.field.value,item.total).map(([first])=>first)) : undefined;
             item.error = '';
         } catch (error) {
             item.error = error.message;

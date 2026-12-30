@@ -3,9 +3,13 @@ import {uniqueBase,parsePages} from './pages.js';
 import {addDocument,focusFile,stopThumbnails,resumeThumbnails} from './documents.js';
 import {convert,save} from './export.js';
 import {setupViewer} from './preview.js';
+import {options,configure,exportState} from './workspace.js';
+import {readImage} from './images.js';
+import {addImageRow,arrange} from './queue.js';
 
 const $ = id => document.getElementById(id);
-const files = [];
+const documents = [], photos = [];
+const queue = ()=>options().images ? photos : documents;
 let job = null;
 let loading = false;
 const compact = window.matchMedia('(max-width:760px)');
@@ -23,63 +27,77 @@ document.addEventListener('keydown',event=>{
     if (event.key==='Escape') expandSettings(false);
 });
 
-function options() {
-    const value = key=>document.querySelector('input[name="'+key+'"]:checked').value;
-    return {format:value('format'),dpi:Number(value('dpi')),quality:Number($('quality').value)};
-}
 function message(text='',type='') {
     $('notice').textContent = text;
     $('notice').className = type;
     $('notice').hidden = !text;
 }
 function refresh() {
-    const total = files.reduce((sum,item)=>sum+item.pages.size,0);
-    const invalid = files.some(item=>item.error);
+    const files = queue(), prefs = options();
+    const state = exportState(files,prefs);
     const busy = Boolean(job) || loading;
     document.body.classList.toggle('has-files',files.length>0);
     mobileSettings.disabled = busy;
     if (busy || !files.length) expandSettings(false);
-    const prefs = options();
-    mobileSettings.querySelector('span').textContent = prefs.format.toUpperCase()+' · '+prefs.dpi+' DPI';
-    $('short-label').textContent = invalid?'检查页码':total?'下载 '+total+' 页':'选择页面';
+    mobileSettings.querySelector('span').textContent = state.compact;
+    $('short-label').textContent = state.short;
     $('documents').inert = busy;
+    $('images').inert = busy;
+    $('modes').disabled = busy;
     $('settings').disabled = busy;
     $('empty').hidden = files.length > 0;
     $('file-actions').hidden = !files.length;
     for (const id of ['clear','more','pick']) $(id).disabled = busy;
     $('summary').hidden = !files.length || Boolean(job);
-    $('summary').textContent = invalid ? '请检查页码' : '已选 '+total+' 页';
+    $('summary').textContent = state.summary;
     $('export').hidden = Boolean(job);
-    $('export').disabled = !total || busy || invalid;
-    $('export').querySelector('span').textContent = total > 1 ? '转换并下载 ZIP' : '转换并下载';
+    $('export').disabled = state.disabled || busy;
+    $('export').querySelector('span').textContent = state.action;
     $('cancel').hidden = $('running').hidden = !job;
-    $('pick').lastChild.textContent = loading ? '正在读取…' : '选择 PDF';
+    $('pick').lastChild.textContent = loading ? '正在读取…' : prefs.images?'选择图片':'选择 PDF';
 }
 function changed() {
     message();
     refresh();
 }
 function settings() {
-    const jpeg = options().format === 'jpg';
+    configure(options(),documents);
     $('percent').textContent = $('quality').value+'%';
     $('quality').style.setProperty('--pos',(($('quality').value-1)/99*100)+'%');
-    $('quality-field').hidden = !jpeg;
-    $('lossless').hidden = jpeg;
     changed();
 }
+function syncList() {
+    const {mode}=options();
+    arrange(queue(),mode==='compose'||mode==='merge',changed);
+    settings();
+}
+function switchMode() {
+    expandSettings(false);
+    $('input-status').hidden=true;
+    const prefs=options();
+    if (prefs.mode==='merge') focusFile(null);
+    else if(prefs.images) stopThumbnails();
+    else if(documents.length && !documents.some(item=>!item.body.hidden))focusFile(documents[0]);
+    else resumeThumbnails();
+    syncList();
+}
 function remove(item,active) {
+    const files=queue();
     const index = files.indexOf(item);
+    item.el.remove();
     files.splice(index,1);
     if (active) focusFile(files[index] || files.at(-1));
-    changed();
+    if(!files.length)$('input-status').hidden=true;
+    syncList();
 }
 function describe(error) {
     if (error.name==='TypeError' && /module|import|fetch/i.test(error.message)) return '组件载入失败，请刷新后重试';
     if (/[一-鿿]/.test(error.message)) return error.message;
-    return '文件读取失败，请检查 PDF 或降低分辨率';
+    return '文件读取失败，请检查文件或减小尺寸';
 }
 async function addFiles(incoming) {
     if (job || loading || !incoming.length) return;
+    const files = queue(), prefs = options();
     loading = true;
     const errors = [];
     const names = new Set(files.map(f=>f.base.toLowerCase()));
@@ -93,8 +111,14 @@ async function addFiles(incoming) {
         $('input-status').textContent = '正在读取 '+(i+1)+' / '+incoming.length;
         let pdf;
         try {
-            if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') throw Error('请选择 PDF 文件');
             if (!file.size) throw Error('文件为空');
+            if (prefs.images) {
+                const item=await readImage(file,names);
+                files.push(item);
+                addImageRow(item,photos,remove);
+                continue;
+            }
+            if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') throw Error('请选择 PDF 文件');
             pdf = await openPdf(file,signal);
             const total = pdf.numPages;
             if (!total) throw Error('没有可转换的页面');
@@ -108,13 +132,13 @@ async function addFiles(incoming) {
             await pdf?.destroy().catch(()=>{});
         }
     }
-    if (first) focusFile(first);
-    else resumeThumbnails();
+    if (first) focusFile(prefs.mode==='merge' ? null : first);
+    else if (!prefs.images) resumeThumbnails();
     $('input-status').textContent = errors.join('\n');
     $('input-status').className = 'error';
     $('input-status').hidden = !errors.length;
     loading = false;
-    refresh();
+    syncList();
 }
 
 async function download(groups) {
@@ -133,18 +157,18 @@ async function download(groups) {
             current = {item,n};
             $('progress').max = total;
             $('progress').value = done;
-            $('stage').textContent = done===total ? '准备下载…' : '正在转换 '+(done+1)+' / '+total+' 页';
+            $('stage').textContent = done===total ? '准备下载…' : '正在处理 '+(done+1)+' / '+total;
         });
         signal.throwIfAborted();
         save(result);
         message('转换完成 · '+result.name,'ok');
     } catch (error) {
         if (signal.aborted) message('已取消转换');
-        else message((current ? current.item.file.name+' 第 '+current.n+' 页 · ': '') + describe(error),'error');
+        else message((current ? current.item.file.name+(current.n?' 第 '+current.n+' 页':'')+' · ': '') + describe(error),'error');
     } finally {
         job = null;
         refresh();
-        resumeThumbnails();
+        if (!options().images) resumeThumbnails();
     }
 }
 
@@ -158,20 +182,22 @@ $('empty').onclick = event=>{
     if (!event.target.closest('button') && !loading && !job) $('files').click();
 };
 $('clear').onclick = ()=>{
-    focusFile(null);
-    files.length = 0;
-    $('documents').replaceChildren();
+    if (!options().images) focusFile(null);
+    queue().length = 0;
+    $(options().images?'images':'documents').replaceChildren();
     $('input-status').hidden = true;
     changed();
 };
 $('settings').oninput = settings;
-$('export').onclick = ()=>download(files.filter(f=>f.pages.size).map(f=>({...f,pages:[...f.pages].sort((a,b)=>a-b)})));
+$('modes').onchange = switchMode;
+$('export').onclick = ()=>download(options().images ? [...photos] :
+    documents.filter(f=>f.pages.size).map(f=>({...f,range:f.field.value,pages:[...f.pages].sort((a,b)=>a-b)})));
 $('cancel').onclick = ()=>{
     $('cancel').disabled = true;
     $('stage').textContent = '正在取消…';
     job?.abort();
 };
-setupViewer((item,n)=>download([{...item,pages:[n]}]));
+setupViewer((item,n)=>download(options().images ? [item] : [{...item,pages:[n]}]));
 
 window.addEventListener('dragover',event=>{
     if (!event.dataTransfer.types.includes('Files')) return;
@@ -184,4 +210,6 @@ window.addEventListener('drop',event=>{
     $('drag').hidden = true;
     if (!$('viewer').open) addFiles([...event.dataTransfer.files]);
 });
-settings();
+const webp = document.querySelector('[name="image-format"][value="webp"]');
+if(!document.createElement('canvas').toDataURL('image/webp').startsWith('data:image/webp')) webp.parentElement.remove();
+switchMode();

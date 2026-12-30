@@ -18,7 +18,8 @@ class PdfRoutesTest {
                         org.junit.jupiter.api.Assertions.assertTrue(body.contains(BASE+file));
                 });
         }
-        for(String path:new String[]{"app.js","vendor/pdf.mjs","vendor/pdf.worker.mjs","vendor/zip.js"}){
+        for(String path:new String[]{"app.js","vendor/pdf.mjs","vendor/pdf.worker.mjs","vendor/zip.js",
+                "vendor/pdf-lib.mjs","workspace.js","queue.js","images.js","pdf-output.js"}){
             http.get().uri(BASE+path).exchange().expectStatus().isOk()
                 .expectHeader().contentType("text/javascript;charset=UTF-8").returnResult(byte[].class);
         }

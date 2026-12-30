@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#ffffff">
-  <meta name="description" content="在本机将 PDF 页面转为 JPG 或 PNG，支持多份 PDF、指定页码和批量下载。">
-  <title>页影 · PageLens — PDF 转图片</title>
+  <meta name="description" content="在本机完成 PDF 与图片互转、图片格式转换、PDF 分割与合并。">
+  <title>页影 · PageLens — PDF 与图片工具</title>
   <link rel="icon" href="/tools/pagelens/logo.svg" type="image/svg+xml">
   <script src="/tools/pagelens/appearance.js"></script>
   <link rel="stylesheet" href="/tools/pagelens/styles.css">
@@ -26,10 +26,18 @@
     <main>
       <div class="brand">
         <img src="/tools/pagelens/logo.svg" width="48" height="48" alt="">
-        <div><p class="eyebrow" lang="en">PAGELENS</p><h1>页影</h1>
-          <p class="description">将 PDF 转为 JPG 或 PNG，全程在本机处理</p>
-        </div>
+        <div><p class="eyebrow" lang="en">PAGELENS</p><h1>页影</h1></div>
+        <span class="privacy"><svg aria-hidden="true"><use href="#i-shield-check"/></svg>仅在本机处理</span>
       </div>
+      <fieldset id="modes" aria-label="工具">
+        <div class="segments">
+          <label><input type="radio" name="mode" value="render" checked><svg><use href="#i-file-image"/></svg><span>PDF 转<span class="desktop">图片</span><span class="mobile">图</span></span></label>
+          <label><input type="radio" name="mode" value="compose"><svg><use href="#i-file-plus-2"/></svg><span>图<span class="desktop">片</span>转 PDF</span></label>
+          <label><input type="radio" name="mode" value="format"><svg><use href="#i-arrow-right-left"/></svg><span><span class="desktop">图片</span>格式转换</span></label>
+          <label><input type="radio" name="mode" value="split"><svg><use href="#i-scissors"/></svg>PDF 分割</label>
+          <label><input type="radio" name="mode" value="merge"><svg><use href="#i-file-stack"/></svg>PDF 合并</label>
+        </div>
+      </fieldset>
       <div class="workspace">
         <section id="source" aria-labelledby="file-heading">
           <div class="bar">
@@ -58,9 +66,10 @@
                 </g>
               </svg>
               <button class="primary" id="pick"><svg><use href="#i-file-plus-2"/></svg>选择 PDF</button>
-              <p class="muted"><span class="desktop">或拖拽至此，</span>支持多个文件</p>
+              <p class="muted"><span class="desktop">或拖拽至此，</span><span id="accept-hint">支持多个文件</span></p>
             </div>
             <div id="documents"></div>
+            <div id="images" hidden></div>
             <div id="drag" hidden>松开添加 PDF</div>
           </div>
           <p id="input-status" role="status" hidden></p>
@@ -71,14 +80,22 @@
             <span></span><svg><use href="#i-chevron-down"/></svg>
           </button>
           <fieldset id="settings">
-            <fieldset>
+            <fieldset data-for="render">
               <legend>图片格式</legend>
               <div class="segments">
                 <label><input type="radio" name="format" value="jpg" checked>JPG</label>
                 <label><input type="radio" name="format" value="png">PNG</label>
               </div>
             </fieldset>
-            <fieldset>
+            <fieldset data-for="format" hidden>
+              <legend>输出格式</legend>
+              <div class="segments">
+                <label><input type="radio" name="image-format" value="jpg" checked>JPG</label>
+                <label><input type="radio" name="image-format" value="png">PNG</label>
+                <label><input type="radio" name="image-format" value="webp">WebP</label>
+              </div>
+            </fieldset>
+            <fieldset data-for="render">
               <legend>分辨率 <span class="unit">DPI</span></legend>
               <div class="segments">
                 <label><input type="radio" name="dpi" value="150">150</label>
@@ -90,7 +107,31 @@
               <label for="quality">图片质量 <output id="percent" for="quality">90%</output></label>
               <input type="range" id="quality" min="1" max="100" value="90" step="1">
             </div>
-            <p class="muted png" hidden id="lossless">PNG 使用无损压缩</p>
+            <fieldset data-for="compose" hidden>
+              <legend>页面大小</legend>
+              <div class="segments">
+                <label><input type="radio" name="paper" value="fit" checked>适合图片</label>
+                <label><input type="radio" name="paper" value="a4">A4</label>
+              </div>
+            </fieldset>
+            <fieldset data-for="compose" hidden>
+              <legend>页边距</legend>
+              <div class="segments">
+                <label><input type="radio" name="margin" value="0" checked>无</label>
+                <label><input type="radio" name="margin" value="5">5 mm</label>
+                <label><input type="radio" name="margin" value="10">10 mm</label>
+              </div>
+            </fieldset>
+            <fieldset data-for="split" hidden>
+              <legend>分割方式</legend>
+              <div class="segments">
+                <label><input type="radio" name="split" value="page" checked>逐页分割</label>
+                <label><input type="radio" name="split" value="range">按范围分割</label>
+              </div>
+            </fieldset>
+            <label class="output-name" data-for="compose merge" hidden>文件名
+              <span><input id="filename" type="text" maxlength="48" autocomplete="off" placeholder="合并文档">.pdf</span>
+            </label>
           </fieldset>
           <div class="summary" id="summary" hidden></div>
           <div id="running" hidden><p id="stage" role="status"></p><progress id="progress" value="0" max="1"></progress></div>
@@ -100,7 +141,7 @@
         </aside>
       </div>
     </main>
-    <footer><span>PageLens · @@version@@</span><span>PDF.js · client-zip · <a href="https://github.com/RoShioLeo/halo-plugin-pagelens" target="_blank" rel="noopener noreferrer">源码</a> · <a href="/tools/pagelens/licenses.txt" target="_blank" rel="noopener">开源许可</a></span></footer>
+    <footer><span>PageLens · @@version@@</span><span><a href="https://github.com/RoShioLeo/halo-plugin-pagelens" target="_blank" rel="noopener noreferrer">源码</a> · <a href="/tools/pagelens/licenses.txt" target="_blank" rel="noopener">开源许可</a></span></footer>
   </div>
   <dialog id="viewer" aria-labelledby="viewer-title">
     <div class="bar"><h2 id="viewer-title"></h2><button class="icon quiet" id="close" aria-label="关闭预览"><svg><use href="#i-x"/></svg></button></div>

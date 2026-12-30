@@ -24,8 +24,9 @@ for (const dir of ['cmaps','standard_fonts','wasm','iccs']) {
     await cp(pdf+'/'+dir,dest+'/vendor/'+dir,{recursive:true});
 }
 await copyFile('node_modules/client-zip/index.js',dest+'/vendor/zip.js');
+await copyFile('node_modules/pdf-lib/dist/pdf-lib.esm.min.js',dest+'/vendor/pdf-lib.mjs');
 const icons = ['sun-moon','sun','moon','chevron-left','chevron-right','chevron-down','plus','x','download','file-plus-2',
-    'file-text','expand'];
+    'file-text','expand','shield-check','file-image','arrow-right-left','scissors','file-stack','arrow-up','arrow-down'];
 const symbols = [];
 for(const id of icons){
     const svg = await read('node_modules/lucide-static/icons/'+id+'.svg');
@@ -37,7 +38,10 @@ const html = (await read(dest+'/index.html')).replace('<!-- icons -->',symbols.j
 await writeFile(dest+'/index.html',html);
 const licenses = [
     ['页影 · PageLens','LICENSE'],['PDF.js','node_modules/pdfjs-dist/LICENSE'],
-    ['client-zip','node_modules/client-zip/LICENSE.txt'],['Lucide','licenses/lucide-LICENSE.txt']
+    ['client-zip','node_modules/client-zip/LICENSE.txt'],['Lucide','licenses/lucide-LICENSE.txt'],
+    ['pdf-lib','node_modules/pdf-lib/LICENSE.md'],['@pdf-lib/standard-fonts','node_modules/@pdf-lib/standard-fonts/LICENSE.md'],
+    ['@pdf-lib/upng','node_modules/@pdf-lib/upng/LICENSE'],['pako','node_modules/pako/LICENSE'],
+    ['tslib','node_modules/tslib/LICENSE.txt'],['tslib copyright','node_modules/tslib/CopyrightNotice.txt']
 ];
 for (const dir of ['cmaps','standard_fonts','wasm','iccs']) {
     for(const name of await readdir(pdf+'/'+dir)){
