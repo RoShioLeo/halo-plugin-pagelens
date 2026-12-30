@@ -9,11 +9,11 @@ export async function serve(port=0) {
     const http = createServer(async(req,res)=>{
         const pathname = new URL(req.url,'http://localhost').pathname;
         const base = '/tools/pagelens/';
-        if (pathname === '/' || pathname === base.slice(0,-1)) {
+        if (pathname === '/') {
             res.writeHead(302, {Location:base}).end(); return;
         }
         const file = pathname.slice(base.length) || 'index.html';
-        if (req.method==='GET' && pathname.startsWith(base) && /^[\w\-./]+$/.test(file) && !file.includes('..')) {
+        if (req.method==='GET' && (pathname.startsWith(base) || pathname===base.slice(0,-1)) && /^[\w\-./]+$/.test(file) && !file.includes('..')) {
             try{
                 const data=await readFile(new URL('../build/site/'+file,import.meta.url));
                 if(file.endsWith('.html'))res.setHeader('Content-Security-Policy',

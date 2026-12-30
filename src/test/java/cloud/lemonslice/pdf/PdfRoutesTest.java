@@ -8,11 +8,16 @@ class PdfRoutesTest {
     private final WebTestClient http = WebTestClient.bindToRouterFunction(new PdfRoutes().pageLensRoutes()).build();
 
     @Test void servesStaticToolOnly() {
-        http.get().uri("/tools/pagelens").exchange().expectStatus().is3xxRedirection()
-            .expectHeader().valueEquals("Location",BASE);
-        http.get().uri(BASE).exchange().expectStatus().isOk()
-            .expectHeader().exists("Content-Security-Policy")
-            .expectBody(String.class).value(body -> org.junit.jupiter.api.Assertions.assertTrue(body.contains("页影 · PageLens")));
+        for (String path : new String[]{"/tools/pagelens", BASE}) {
+            http.get().uri(path).exchange().expectStatus().isOk()
+                .expectHeader().doesNotExist("Location")
+                .expectHeader().exists("Content-Security-Policy")
+                .expectBody(String.class).value(body -> {
+                    org.junit.jupiter.api.Assertions.assertTrue(body.contains("页影 · PageLens"));
+                    for (String file : new String[]{"app.js","styles.css","appearance.js","logo.svg","licenses.txt"})
+                        org.junit.jupiter.api.Assertions.assertTrue(body.contains(BASE+file));
+                });
+        }
         for(String path:new String[]{"app.js","vendor/pdf.mjs","vendor/pdf.worker.mjs","vendor/zip.js"}){
             http.get().uri(BASE+path).exchange().expectStatus().isOk()
                 .expectHeader().contentType("text/javascript;charset=UTF-8").returnResult(byte[].class);

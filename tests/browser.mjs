@@ -26,9 +26,14 @@ try {
     page.on('pageerror',e=>{console.error('page',e.message);errors.push(e.message)});
     page.on('console',m=>{if(m.type()==='error'||m.type()==='warning') console.log(m.text().slice(0,220))});
     page.on('request',req=>{
-        if(req.method()!=='GET'||!(req.url().startsWith(http.url)||req.url().startsWith('blob:')||req.url().startsWith('data:')))outbound.push(req.url());
+        const local = req.url()===http.url.slice(0,-1) || req.url().startsWith(http.url);
+        if(req.method()!=='GET'||!(local||req.url().startsWith('blob:')||req.url().startsWith('data:')))outbound.push(req.url());
     });
-    await page.goto(http.url);
+    const slashless = await page.goto(http.url.slice(0,-1));
+    assert.equal(slashless.status(),200);
+    assert.equal(page.url(),http.url.slice(0,-1));
+    assert.equal(await page.locator('#pick').isEnabled(),true);
+    assert.equal((await page.goto(http.url)).status(),200);
     async function snap(label,width,height=850){
         await page.setViewportSize({width,height});
         await page.evaluate(()=>document.fonts.ready);
@@ -118,7 +123,7 @@ try {
     console.log('Downloads, cancellation, local requests and layouts OK');
 } catch(e) {
     const p=browser.contexts().at(-1)?.pages().at(-1);
-    if(p) console.error((await p.locator('body').innerText()).slice(0,600));
+    if(p) console.error((await p.locator('body').innerText({timeout:1000}).catch(()=>'' )).slice(0,600));
     throw e;
 } finally {
     await browser.close();

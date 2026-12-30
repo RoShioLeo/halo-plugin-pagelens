@@ -1,6 +1,5 @@
 package cloud.lemonslice.pdf;
 
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -28,8 +27,9 @@ public final class PdfRoutes {
     @Bean
     public RouterFunction<ServerResponse> pageLensRoutes() {
         return RouterFunctions.route()
+            // Halo can strip the final slash before routing. Never redirect back to the same URL.
+            .GET(BASE, req -> asset("index.html"))
             .GET(BASE + "/", req -> asset("index.html"))
-            .GET(BASE, req -> ServerResponse.temporaryRedirect(URI.create(BASE + "/")).build())
             .GET(BASE + "/{*path}", req -> asset(req.pathVariable("path").replaceFirst("^/", "")))
             .build();
     }
