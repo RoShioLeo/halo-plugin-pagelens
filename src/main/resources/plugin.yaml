@@ -1,0 +1,19 @@
+apiVersion: plugin.halo.run/v1alpha1
+kind: Plugin
+metadata:
+  name: lemonslice-pagelens
+spec:
+  enabled: true
+  requires: ">=2.26.0"
+  author:
+    name: RoShioLeo
+    website: https://www.lemonslice.cloud
+  logo: logo.svg
+  homepage: https://www.lemonslice.cloud/tools/pagelens/
+  repo: https://github.com/RoShioLeo/halo-plugin-pagelens
+  issues: https://github.com/RoShioLeo/halo-plugin-pagelens/issues
+  displayName: 页影 · PageLens
+  description: 在浏览器里把 PDF 转成 JPG 或 PNG，可按页选择、预览和批量下载。
+  license:
+    - name: MIT (original code)
+      url: https://opensource.org/license/mit

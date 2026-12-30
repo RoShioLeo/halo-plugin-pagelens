@@ -1,0 +1,40 @@
+export function parsePages(input, total) {
+    const pages = new Set();
+    if (!input.trim()) return pages;
+    for (const group of input.trim().split(/[,，、]/)) {
+        const parts = group.trim().match(/^(\d+)(?:\s*[-–—~至]\s*(\d+))?$/);
+        if (!parts) throw Error('页码可填 1, 3-5');
+        const first = Number(parts[1]), last = Number(parts[2] ?? first);
+        if (first < 1 || last > total || first > total) throw Error('页码范围为 1–' + total);
+        if (last < first) throw Error('起始页不能大于结束页');
+        for (let n = first; n <= last; n++) pages.add(n);
+    }
+    return new Set([...pages].sort((a,b)=>a-b));
+}
+
+export function pageRanges(pages) {
+    const sorted = [...pages].sort((a,b)=>a-b), groups = [];
+    for (let i = 0; i < sorted.length; i++) {
+        const start = sorted[i];
+        while (sorted[i + 1] === sorted[i] + 1) i++;
+        groups.push(start === sorted[i] ? String(start) : start + '-' + sorted[i]);
+    }
+    return groups.join(', ');
+}
+
+export function uniqueBase(filename, used) {
+    let raw = filename.replace(/\.pdf$/i, '').normalize('NFC')
+        .replace(/[<>:"/\\|?*\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, '_')
+        .trim().replace(/^\.+|\.+$/g,'').trim();
+    raw = Array.from(raw).slice(0, 48).join('').trim().replace(/\.+$/,'') || 'PDF';
+    if (/^(aux|con|nul|prn|com\d|lpt\d)(\.|$)/i.test(raw)) raw = '_' + raw;
+    let name = raw, n = 2;
+    while (used.has(name.toLowerCase())) name = raw + ' (' + n++ + ')';
+    used.add(name.toLowerCase());
+    return name;
+}
+
+export function outputName(source, n, ext) {
+    const index = String(n).padStart(Math.max(3, String(source.total).length), '0');
+    return source.base + '-' + index + '.' + ext;
+}

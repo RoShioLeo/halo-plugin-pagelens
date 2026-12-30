@@ -1,0 +1,38 @@
+plugins {
+    id 'java'
+    id 'run.halo.plugin.devtools' version '0.9.0'
+}
+group = 'cloud.lemonslice.pdf'
+repositories { mavenCentral() }
+dependencies {
+    implementation platform('run.halo.tools.platform:plugin:2.25.0')
+    compileOnly 'run.halo.app:api'
+    testImplementation 'run.halo.app:api'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
+test { useJUnitPlatform() }
+tasks.register('webAssets', Exec) {
+    inputs.files('package-lock.json', 'scripts/assets.mjs', 'gradle.properties', 'LICENSE', fileTree('web'), fileTree('licenses'))
+    outputs.dir(layout.buildDirectory.dir('site'))
+    commandLine 'node', 'scripts/assets.mjs'
+}
+tasks.register('webTest', Exec) {
+    commandLine 'node', '--test'
+    args fileTree('tests') { include '*.test.mjs' }.files
+}
+check { dependsOn webTest }
+processResources {
+    dependsOn webAssets
+    from('build/site') { into 'pdf-web' }
+    from('web/logo.svg')
+    from('LICENSE') { into 'META-INF' }
+}
+tasks.named('jar') {
+    def buildNumber = providers.gradleProperty('buildNumber').get()
+    archiveClassifier = "build.${buildNumber}"
+    manifest { attributes('Implementation-Version': project.version, 'Implementation-Build': buildNumber) }
+}
+halo { version = '2.27.2' }

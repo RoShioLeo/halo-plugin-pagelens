@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="description" content="在本机将 PDF 页面转为 JPG 或 PNG，支持多份 PDF、指定页码和批量下载。">
+  <title>页影 · PageLens — PDF 转图片</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <script src="appearance.js"></script>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <svg width="0" height="0" class="symbols" aria-hidden="true"><defs><!-- icons --></defs></svg>
+  <div class="shell">
+    <header>
+      <a href="https://www.lemonslice.cloud/" class="back"><svg><use href="#i-chevron-left"/></svg>主站</a>
+      <button class="icon quiet" id="appearanceToggle" type="button" aria-label="切换外观">
+        <svg data-color-mode-icon="system"><use href="#i-sun-moon"/></svg>
+        <svg data-color-mode-icon="light" hidden><use href="#i-sun"/></svg>
+        <svg data-color-mode-icon="dark" hidden><use href="#i-moon"/></svg>
+      </button>
+    </header>
+    <main>
+      <div class="brand">
+        <img src="logo.svg" width="48" height="48" alt="">
+        <div><p class="eyebrow" lang="en">PAGELENS</p><h1>页影</h1>
+          <p class="description">将 PDF 转为 JPG 或 PNG，全程在本机处理</p>
+        </div>
+      </div>
+      <div class="workspace">
+        <section id="source" aria-labelledby="file-heading">
+          <div class="bar">
+            <h2 id="file-heading">PDF 文件</h2>
+            <div class="buttons" id="file-actions" hidden>
+              <button id="clear" class="quiet">清空</button>
+              <button id="more" class="quiet"><svg><use href="#i-plus"/></svg>添加文件</button>
+            </div>
+          </div>
+          <input type="file" id="files" accept=".pdf,application/pdf" multiple hidden>
+          <div id="drop">
+            <div id="empty">
+              <svg class="illustration" viewBox="0 0 156 118" fill="none" aria-hidden="true">
+                <g transform="rotate(-12 66 64)">
+                  <rect x="33" y="9" width="73" height="95" rx="6" fill="var(--sheet)" stroke="var(--rim)" stroke-width="1.5"/>
+                  <path d="M45 25h26" stroke="#b48e3b" stroke-width="4" stroke-linecap="round"/>
+                  <path d="M45 37h48M45 44h41M45 51h48M45 58h23M45 75h43M45 82h25" stroke="var(--rim)" stroke-width="2.5" stroke-linecap="round"/>
+                </g>
+                <g transform="rotate(9 100 71)">
+                  <rect x="58" y="32" width="84" height="70" rx="6" fill="var(--sheet)" stroke="var(--rim)" stroke-width="1.5"/>
+                  <rect x="65" y="39" width="70" height="49" rx="2" fill="#faf0d2"/>
+                  <circle cx="113" cy="53" r="8" fill="#f0bb42"/>
+                  <path d="M65 79 87 56Q89 54 91 56L110 74 125 62 135 73V86Q135 88 133 88H67Q65 88 65 86Z" fill="#c4cba8"/>
+                  <path d="M65 80Q84 65 103 76T135 75V86Q135 88 133 88H67Q65 88 65 86Z" fill="#738971"/>
+                  <path d="M75 52q3-1 5 1 1-3 5-3" stroke="#927135" stroke-width="1.3" stroke-linecap="round"/>
+                </g>
+              </svg>
+              <button class="primary" id="pick"><svg><use href="#i-file-plus-2"/></svg>选择 PDF</button>
+              <p class="muted"><span class="desktop">或拖拽至此，</span>支持多个文件</p>
+            </div>
+            <div id="documents"></div>
+            <div id="drag" hidden>松开添加 PDF</div>
+          </div>
+          <p id="input-status" role="status" hidden></p>
+        </section>
+        <aside id="options">
+          <div class="bar"><h2>导出设置</h2></div>
+          <button id="mobile-settings" class="quiet" aria-expanded="false" aria-controls="settings" aria-label="展开导出设置">
+            <span></span><svg><use href="#i-chevron-down"/></svg>
+          </button>
+          <fieldset id="settings">
+            <fieldset>
+              <legend>图片格式</legend>
+              <div class="segments">
+                <label><input type="radio" name="format" value="jpg" checked>JPG</label>
+                <label><input type="radio" name="format" value="png">PNG</label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>分辨率 <span class="unit">DPI</span></legend>
+              <div class="segments">
+                <label><input type="radio" name="dpi" value="150">150</label>
+                <label><input type="radio" name="dpi" value="300" checked>300</label>
+                <label><input type="radio" name="dpi" value="600">600</label>
+              </div>
+            </fieldset>
+            <div id="quality-field">
+              <label for="quality">图片质量 <output id="percent" for="quality">90%</output></label>
+              <input type="range" id="quality" min="1" max="100" value="90" step="1">
+            </div>
+            <p class="muted png" hidden id="lossless">PNG 使用无损压缩</p>
+          </fieldset>
+          <div class="summary" id="summary" hidden></div>
+          <div id="running" hidden><p id="stage" role="status"></p><progress id="progress" value="0" max="1"></progress></div>
+          <button id="export" class="primary" disabled><svg><use href="#i-download"/></svg><span>转换并下载</span><span id="short-label"></span></button>
+          <button id="cancel" hidden>取消转换</button>
+          <div id="notice" role="status" hidden></div>
+        </aside>
+      </div>
+    </main>
+    <footer><span>PageLens · @@version@@</span><span>PDF.js · client-zip · <a href="https://github.com/RoShioLeo/halo-plugin-pagelens" target="_blank" rel="noopener noreferrer">源码</a> · <a href="licenses.txt" target="_blank" rel="noopener">开源许可</a></span></footer>
+  </div>
+  <dialog id="viewer" aria-labelledby="viewer-title">
+    <div class="bar"><h2 id="viewer-title"></h2><button class="icon quiet" id="close" aria-label="关闭预览"><svg><use href="#i-x"/></svg></button></div>
+    <div id="view-page"></div>
+    <div class="bar">
+      <div class="buttons">
+        <button class="icon quiet" id="prev" aria-label="上一页"><svg><use href="#i-chevron-left"/></svg></button>
+        <span id="view-number"></span>
+        <button class="icon quiet" id="next" aria-label="下一页"><svg><use href="#i-chevron-right"/></svg></button>
+      </div>
+      <button id="save-page" class="primary"><svg><use href="#i-download"/></svg>下载本页</button>
+    </div>
+  </dialog>
+  <noscript>请启用 JavaScript 后使用。</noscript>
+</body>
+</html>
