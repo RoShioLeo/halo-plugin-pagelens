@@ -1,6 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 56 56" fill="none" stroke-linejoin="round" stroke-linecap="round" stroke-width="2.7">
-  <path d="M10 32V9a5 5 0 0 1 5-5h17l12 12v6M32 5v9a2 2 0 0 0 2 2h9" stroke="#b08b34"/>
-  <rect x="6" y="22" width="44" height="29" rx="5" fill="#fff9e9" stroke="#a47b1b"/>
-  <circle cx="37" cy="31" r="3.6" fill="#efb538"/>
-  <path d="m7 44 11-11q2-2 4 0l10 10 5-5q2-2 4 0l8 8" stroke="#4d5b4e"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" stroke="#946d12">
+  <title>页影</title>
+  <style>@media (prefers-color-scheme: dark) { :root { stroke: #e4cf72; } }</style>
+  <path d="M4 10V4a2 2 0 0 1 2-2h9l5 5v3M15 2v4a1 1 0 0 0 1 1h4"/>
+  <rect x="2" y="10" width="20" height="12" rx="2"/>
+  <circle cx="16.5" cy="14" r="1.25"/>
+  <path d="m2.5 19.5 4.25-4.25a1.06 1.06 0 0 1 1.5 0L14 21l2.25-2.25a1.06 1.06 0 0 1 1.5 0l3.25 3.25"/>
 </svg>
